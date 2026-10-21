@@ -2748,9 +2748,7 @@ dp_tx_get_driver_ingress_ts(struct dp_vdev *vdev,
 	if (!need_ts)
 		return;
 
-	msdu_info->driver_ingress_ts = qdf_nbuf_get_tx_ts(nbuf, true);
-	if (!msdu_info->driver_ingress_ts)
-		msdu_info->driver_ingress_ts = qdf_ktime_real_get();
+	msdu_info->driver_ingress_ts = qdf_ktime_real_get();
 }
 
 #ifdef WLAN_FEATURE_DP_TX_PIPELINE_HIST
@@ -3403,6 +3401,9 @@ dp_tx_latency_stats_update(struct dp_soc *soc,
 #endif
 
 #if defined(WLAN_FEATURE_DP_TX_PIPELINE_HIST) && defined(WLAN_FEATURE_TX_LATENCY_STATS)
+/* Samples above this are clock/tracking errors, not real latency; drop them */
+#define DP_TX_PIPELINE_HIST_MAX_DELTA_US 10000000 /* 10 s */
+
 /**
  * dp_tx_pipeline_hist_update() - record TX pipeline end-to-end latency
  * @vdev: DP vdev handle
@@ -3418,14 +3419,19 @@ dp_tx_pipeline_hist_update(struct dp_vdev *vdev,
 {
 	struct cdp_tx_pipeline_hist_cfg *cfg = &vdev->tx_pl_hist_cfg;
 	struct dp_tx_pipeline_hist_slot *agg, *slot;
+	int64_t delta_signed_us;
 	uint64_t delta_us;
 	uint8_t bin, n, tid;
 
 	if (!cfg->enable || !tx_desc->driver_ingress_ts)
 		return;
 
-	delta_us = (uint64_t)qdf_ktime_to_us(
+	delta_signed_us = qdf_ktime_to_us(
 			qdf_ktime_sub(comp_ts, tx_desc->driver_ingress_ts));
+	if (delta_signed_us < 0 ||
+	    delta_signed_us > DP_TX_PIPELINE_HIST_MAX_DELTA_US)
+		return;
+	delta_us = (uint64_t)delta_signed_us;
 
 	n = cfg->num_edges;
 	for (bin = 0; bin < n; bin++) {
