@@ -3049,7 +3049,9 @@ hal_rx_status_get_tlv_info_generic_be(void *rx_tlv_hdr, void *ppduinfo,
 		 */
 		if (ppdu_info->rx_status.chan_freq &&
 		    WLAN_REG_IS_24GHZ_CH_FREQ(
-			ppdu_info->rx_status.chan_freq)) {
+			ppdu_info->rx_status.chan_freq) &&
+		    (IS_FREQ_2P5MHZ(ppdu_info->rx_status.chan_freq) ||
+		     ppdu_info->rx_status.chan_freq >= CHANNEL_FREQ_2477)) {
 			ppdu_info->rx_status.chan_num =
 				hal_rx_radiotap_freq_to_num(
 					ppdu_info->rx_status.chan_freq);
