@@ -4822,6 +4822,9 @@ struct dp_vdev {
 	} tx_pl_hist;
 	/* debugfs directory for TX pipeline hist */
 	qdf_dentry_t tx_pl_hist_dbgfs_dir;
+	/* per-vdev fops: .priv must point at this vdev, never shared */
+	struct qdf_debugfs_fops tx_pl_hist_config_fops;
+	struct qdf_debugfs_fops tx_pl_hist_stats_fops;
 #endif /* WLAN_FEATURE_DP_TX_PIPELINE_HIST */
 };
 
