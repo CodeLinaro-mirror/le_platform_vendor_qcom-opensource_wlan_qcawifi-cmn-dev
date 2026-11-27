@@ -1701,6 +1701,14 @@ dp_tx_hw_enqueue_be(struct dp_soc *soc, struct dp_vdev *vdev,
 	dp_tx_desc_set_ktimestamp(vdev, tx_desc);
 
 	hal_ring_hdl = dp_tx_get_hal_ring_hdl(soc, ring_id);
+	if (qdf_unlikely(!hal_ring_hdl)) {
+		dp_err_rl("NULL HAL ring handle for ring_id:%d", ring_id);
+		DP_STATS_INC(vdev,
+			     tx_i[msdu_info->xmit_type].dropped.enqueue_fail,
+			     1);
+		dp_sawf_tx_enqueue_fail_peer_stats(soc, tx_desc);
+		return status;
+	}
 
 	if (qdf_unlikely(dp_tx_hal_ring_access_start(soc, hal_ring_hdl))) {
 		dp_err("HAL RING Access Failed -- %pK", hal_ring_hdl);

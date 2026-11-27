@@ -141,11 +141,6 @@ dp_tx_pl_hist_config_write(void *priv, const char *buf, qdf_size_t len)
 	return QDF_STATUS_SUCCESS;
 }
 
-static struct qdf_debugfs_fops dp_tx_pl_hist_config_fops = {
-	.show  = dp_tx_pl_hist_config_show,
-	.write = dp_tx_pl_hist_config_write,
-};
-
 /* ─── "stats" file ───────────────────────────────────────────────────────── */
 
 /* WMM AC-to-TID map: AC_BK=TID{1,2}, AC_BE=TID{0,3}, AC_VI=TID{4,5}, AC_VO=TID{6,7} */
@@ -164,6 +159,7 @@ dp_tx_pl_hist_print_slot(qdf_debugfs_file_t file,
 			 const struct cdp_tx_pipeline_hist_stats *s)
 {
 	uint64_t avg_us, p95, p99;
+	char p95_str[20], p99_str[20];
 	uint32_t prev_edge;
 	uint8_t i;
 
@@ -171,17 +167,21 @@ dp_tx_pl_hist_print_slot(qdf_debugfs_file_t file,
 	p95    = dp_tx_pl_hist_compute_percentile(s, 95);
 	p99    = dp_tx_pl_hist_compute_percentile(s, 99);
 
+	/* Per-call buffers avoid shared stats formatting state */
+	if (p95 == U64_MAX)
+		qdf_str_lcopy(p95_str, ">=last_edge", sizeof(p95_str));
+	else
+		snprintf(p95_str, sizeof(p95_str), "%lluus", p95);
+	if (p99 == U64_MAX)
+		qdf_str_lcopy(p99_str, ">=last_edge", sizeof(p99_str));
+	else
+		snprintf(p99_str, sizeof(p99_str), "%lluus", p99);
+
 	qdf_debugfs_printf(file,
 		"  samples=%llu  min=%lluus  avg=%lluus"
 		"  p95=%s  p99=%s  max=%lluus\n",
 		s->total_samples, s->min_us, avg_us,
-		(p95 == U64_MAX) ? ">=last_edge" :
-			({ static char b95[20]; snprintf(b95, sizeof(b95),
-			   "%lluus", p95); b95; }),
-		(p99 == U64_MAX) ? ">=last_edge" :
-			({ static char b99[20]; snprintf(b99, sizeof(b99),
-			   "%lluus", p99); b99; }),
-		s->max_us);
+		p95_str, p99_str, s->max_us);
 
 	prev_edge = 0;
 	for (i = 0; i <= s->num_edges; i++) {
@@ -288,11 +288,6 @@ dp_tx_pl_hist_stats_write(void *priv, const char *buf, qdf_size_t len)
 	return QDF_STATUS_SUCCESS;
 }
 
-static struct qdf_debugfs_fops dp_tx_pl_hist_stats_fops = {
-	.show  = dp_tx_pl_hist_stats_show,
-	.write = dp_tx_pl_hist_stats_write,
-};
-
 /* ─── Per-vdev init / deinit ─────────────────────────────────────────────── */
 
 QDF_STATUS dp_tx_pipeline_hist_dbgfs_init(struct dp_vdev *vdev)
@@ -319,17 +314,21 @@ QDF_STATUS dp_tx_pipeline_hist_dbgfs_init(struct dp_vdev *vdev)
 
 	vdev->tx_pl_hist_dbgfs_dir = vdev_dir;
 
-	dp_tx_pl_hist_config_fops.priv = vdev;
+	vdev->tx_pl_hist_config_fops.show = dp_tx_pl_hist_config_show;
+	vdev->tx_pl_hist_config_fops.write = dp_tx_pl_hist_config_write;
+	vdev->tx_pl_hist_config_fops.priv = vdev;
 	if (!qdf_debugfs_create_file_simplified("config", 0644, vdev_dir,
-						&dp_tx_pl_hist_config_fops)) {
+						&vdev->tx_pl_hist_config_fops)) {
 		dp_err("Failed to create config debugfs for vdev %u",
 		       vdev->vdev_id);
 		return QDF_STATUS_E_FAILURE;
 	}
 
-	dp_tx_pl_hist_stats_fops.priv = vdev;
+	vdev->tx_pl_hist_stats_fops.show = dp_tx_pl_hist_stats_show;
+	vdev->tx_pl_hist_stats_fops.write = dp_tx_pl_hist_stats_write;
+	vdev->tx_pl_hist_stats_fops.priv = vdev;
 	if (!qdf_debugfs_create_file_simplified("stats", 0644, vdev_dir,
-						&dp_tx_pl_hist_stats_fops)) {
+						&vdev->tx_pl_hist_stats_fops)) {
 		dp_err("Failed to create stats debugfs for vdev %u",
 		       vdev->vdev_id);
 		return QDF_STATUS_E_FAILURE;

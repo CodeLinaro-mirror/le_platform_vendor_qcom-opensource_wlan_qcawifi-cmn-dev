@@ -54,7 +54,7 @@ QDF_STATUS qdf_file_read(const char *path, char **out_buf)
 
 	errno = qdf_firmware_request_nowarn(&fw, path, NULL);
 	if (errno) {
-		qdf_err("Failed to read file %s", path);
+		qdf_err("Failed to read file %s, errno %d", path, errno);
 		return QDF_STATUS_E_FAILURE;
 	}
 
@@ -93,7 +93,7 @@ QDF_STATUS qdf_module_param_file_read(const char *path, char **out_buf)
 	*out_buf = NULL;
 	errno = qdf_firmware_request_nowarn(&fw, path, NULL);
 	if (errno) {
-		qdf_err("Failed to read file %s", path);
+		qdf_err("Failed to read file %s, errno %d", path, errno);
 		return QDF_STATUS_E_FAILURE;
 	}
 
@@ -134,7 +134,7 @@ QDF_STATUS qdf_file_read_bytes(const char *path, char **out_buf,
 
 	errno = qdf_firmware_request_nowarn(&fw, path, NULL);
 	if (errno) {
-		qdf_err("Failed to read file %s", path);
+		qdf_err("Failed to read file %s, errno %d", path, errno);
 		return QDF_STATUS_E_FAILURE;
 	}
 
